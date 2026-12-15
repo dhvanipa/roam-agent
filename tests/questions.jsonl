@@ -1,0 +1,7 @@
+{"question": "When did I first try pottery?", "expect": ["March 9|March 2023|2023.03.09"]}
+{"question": "Who is my physio and where is the office?", "expect": ["Okonkwo", "Bell"]}
+{"question": "What did grandma do in her twenties?", "expect": ["bakery"]}
+{"question": "What did I give Sam that I made myself?", "expect": ["bowl"]}
+{"question": "Which job track did I turn down?", "expect": ["principal"]}
+{"question": "What were my goals at the start of 2023?", "expect": ["write", "Sunday", "one project"]}
+{"question": "What is my sister's name?", "expect": ["\\b(no|not|never|any)\\b|n.t\\b"]}

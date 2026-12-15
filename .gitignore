@@ -1,0 +1,12 @@
+# Your notes, the index built from them, and saved answers. Never commit these.
+data/
+*.json
+*.msgpack
+*.edn
+*.zip
+*.db
+*.db-*
+
+__pycache__/
+*.pyc
+.DS_Store
