@@ -29,6 +29,7 @@ Never put real notes, names, hostnames or answers in code, tests, docs or commit
 | `src/sweep.py` | Reads every note: sorts personal from routine, then picks by question |
 | `src/agent.py` | The prompts, the tools, and the loop that answers questions |
 | `src/cli.py` | Commands, progress, and checks on citations and quotes |
+| `MODELS.md` | Which models were tried, how they did, and why these were chosen |
 
 ## Rules
 
@@ -57,5 +58,7 @@ Tune on the default person only. `--other-person` is kept apart to show whether 
 
 - Asking a small model "is this note personal?" finds far more than asking "is this relevant to the question?"
 - Told "at most 12", models return 12 and pad the list. Given labels to choose from, they pick the first. Read the raw output before changing a prompt.
-- gpt-oss:20b is good at searching but invents details when it writes about a person. gemma4:26b writes better, with thinking off: with it on, it can use up its whole output without answering.
+- gpt-oss:20b is good at searching but invents details when it writes about a person. Qwen3.8 27B writes better, with thinking on low. gemma4:26b needs thinking off: with it on, it can use up its whole output without answering.
+- Clean sorting matters more than the writer. gemma4:26b let through 1,338 routine notes and they ended up in the answers. Qwen3.8 let through 18.
+- A picker that does well on clean notes can do badly on noisy ones, so test picking on what the sorter really passes on. `MODELS.md` has the numbers.
 - `ask` shouldn't be able to choose a sweep of everything. It picked that for personal questions, which can take hours.

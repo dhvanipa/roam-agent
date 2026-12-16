@@ -8,8 +8,10 @@ It needs Python 3.10 or newer and [Ollama](https://ollama.com). There is nothing
 
 ```bash
 ollama pull gpt-oss:20b
-ollama pull gemma4:26b
+ollama pull hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL
 ```
+
+Both fit on a 16 GB GPU. [MODELS.md](MODELS.md) has the measurements behind these choices.
 
 In Roam, choose **Export All** and pick **JSON**. Then, on the machine with the GPU:
 
@@ -31,7 +33,7 @@ python3 -m src ask "How might I want to have grown, based on what you know about
 |---|---|
 | `ask "…"` | Picks the right way to answer: searching for facts, or a sweep for broad questions. |
 | `sweep "…"` | Goes straight to a sweep. Add `--since` and `--until` for a period. |
-| `sweep "…" --everything` | Includes routine notes, for questions about your work or reading. Much slower. |
+| `sweep "…" --everything` | Includes routine notes, for questions about your work or reading. Much slower, and it misses more, so don't use it for personal questions. Adding `--reader gemma4:26b` helps ([why](MODELS.md#picking-notes-by-question)). |
 | `search "…"` | Plain keyword search, with no model. |
 | `check questions.jsonl` | Asks a file of questions you know the answers to. See `tests/questions.jsonl`. |
 
@@ -42,9 +44,9 @@ Each question starts fresh. It does not remember the one before.
 ## How it works
 
 - **Search** is for facts. `gpt-oss:20b` runs keyword searches over a SQLite index and opens notes to check them.
-- **A sweep** is for broad questions, where you can't guess the keywords. `gemma4:26b` reads everything once and marks which notes are personal rather than routine (`prepare`). For each question it picks from those and writes an answer.
+- **A sweep** is for broad questions, where you can't guess the keywords. Qwen3.8 27B reads everything once and marks which notes are personal rather than routine (`prepare`). For each question it writes an answer from those, picking the most useful ones first if there are too many to read at once.
 
-The sorting is saved. After a new export, only months that changed are read again.
+The sorting is saved. After a new export, only months that changed are read again. Changing the model means sorting everything again.
 
 ## Privacy
 
@@ -58,7 +60,7 @@ Set `OLLAMA_NO_CLOUD=true` for Ollama as well.
 ## How far to trust it
 
 - **Use `sweep` when in doubt.** `ask` decides for itself between searching and sweeping. If it answers an open question by searching, it will miss things. The answer ends with "Read … notes" when it did a sweep.
-- **It can miss things.** On notes from two invented people, sorting found all 46 personal notes among 26,000, but picking by question then dropped 2 of 28. Your notes will be messier.
+- **It can miss things.** On notes from two invented people, sorting found all 49 personal notes among more than 52,000. Picking by question then dropped none of them, but that was a small test. Your notes will be messier.
 - **Citations are checked, conclusions aren't.** It warns you about quotes that aren't in the cited note, and about notes the model was never shown. Whether a note supports the claim is for you to judge.
 - **It can't count.** Use a script for questions like "how many hours did I spend coding?"
 

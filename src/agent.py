@@ -14,9 +14,9 @@ from .roam import daily_date, shorten
 from .store import Store
 
 MAX_STEPS = 25
-WRITER_MODEL = "gemma4:26b"
+WRITER_MODEL = sweeping.READER_MODEL
 WRITER_CONTEXT = 32768
-WRITER_THINKS = False  # with thinking on, gemma4 sometimes thinks until it runs out of room
+WRITER_THINKS = "low"  # it made fewer mistakes than with thinking off. gemma4 needs False
 
 HOW_TO_ANSWER = """How to answer:
 - Speak to the person as "you". Be direct and specific, not flattering. Do not diagnose them.

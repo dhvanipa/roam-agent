@@ -26,7 +26,7 @@ from .render import outline
 from .roam import daily_date, shorten
 from .store import Store
 
-READER_MODEL = "gemma4:26b"
+READER_MODEL = "hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL"  # fits a 16 GB GPU. See MODELS.md
 READER_CONTEXT = 16384
 MAX_NOTE_CHARS = 500
 TIME_RANGE = re.compile(r"^\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}\s*:?\s*")

@@ -1,6 +1,6 @@
 """Measures whether a model notices the personal notes among routine ones, using invented people.
 
-python3 -m tests.sweep_quality [--reader gemma4:26b] [--other-person]
+python3 -m tests.sweep_quality [--reader some-model] [--other-person]
 
 Worth running before trusting a new model: a sweep that misses things still sounds sure of itself.
 """
