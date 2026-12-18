@@ -72,7 +72,7 @@ Go through every note from first to last and return the ids of all the personal 
 PICK = Task(
     name="picking",
     part_chars=12000,
-    first_guess_seconds=4,
+    first_guess_seconds=20,
     schema={
         "type": "object",
         "properties": {
@@ -200,7 +200,11 @@ def estimate_seconds(store: Store, reader: Ollama, task: Task, parts: list[Part]
     """Time still needed, skipping parts already read."""
     done = {row["key"] for row in store.db.execute("SELECT key FROM reading")}
     left = sum(cache_key(reader.model, build_request(task, p, question)) not in done for p in parts)
-    average = store.db.execute("SELECT avg(seconds) FROM reading WHERE task = ?", [task.name]).fetchone()[0]
+    # Only recent parts, because older ones may have been read by a faster or slower model.
+    average = store.db.execute(
+        "SELECT avg(seconds) FROM (SELECT seconds FROM reading WHERE task = ? ORDER BY rowid DESC LIMIT 50)",
+        [task.name],
+    ).fetchone()[0]
     return left * (average or task.first_guess_seconds)
 
 

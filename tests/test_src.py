@@ -228,6 +228,34 @@ class Sweeping(unittest.TestCase):
         self.assertEqual(sweep.estimate_seconds(store, model, sweep.PICK, parts, "q"), 0)
         self.assertGreater(sweep.estimate_seconds(store, model, sweep.PICK, parts, "another"), 0)
 
+    def test_estimates_follow_the_latest_model(self):
+        store = store_of([page("January 1st, 2024", bullet("hello"))])
+        parts = sweep.all_parts(store, None, None, sweep.SORT)
+        rows = [(f"old{n}", "sorting", "[]", 1) for n in range(500)] + [(f"new{n}", "sorting", "[]", 9) for n in range(50)]
+        store.db.executemany("INSERT INTO reading VALUES (?, ?, ?, ?)", rows)
+        self.assertEqual(sweep.estimate_seconds(store, FakeModel(), sweep.SORT, parts), 9)
+
+    def test_picking_gets_its_own_estimate(self):
+        store = store_of([page(f"May {n}th, 2024", bullet(f"I felt {n} " + "x" * 250)) for n in range(4, 20)])
+        everyone, asked = json.dumps({"personal": [f"b{n}" for n in range(1, 17)]}), []
+        pick = '{"notes": [{"id": "b2", "importance": 5}]}'
+
+        def sweep_with(*replies, answer=True):
+            asked.clear()
+            writer = FakeModel("An answer.")
+            writer.context = 2000
+            agent = Agent(store, FakeModel(), FakeModel(*replies), writer,
+                          approve_sweep=lambda what, seconds: asked.append((what.split()[0], seconds > 0)) or answer)
+            return agent.run_tool("sweep", {}, "How did I feel?")
+
+        sweep_with(everyone, pick)
+        self.assertEqual(asked, [("Sorting", True), ("Picking", True)])
+        sweep_with()  # all of it is saved, so there is nothing to wait for
+        self.assertEqual(asked, [])
+        store.db.execute("DELETE FROM reading WHERE task = 'picking'")
+        self.assertIn("decided not to", sweep_with(answer=False))  # already sorted, so only picking is left
+        self.assertEqual(asked, [("Picking", True)])
+
     def test_splits_a_part_that_is_too_long(self):
         store = store_of([page("January 1st, 2024", *(bullet(f"some words here {n}") for n in range(8)))])
         # Both halves pick their own first note, which must not be confused with each other.
@@ -309,7 +337,7 @@ class Asking(unittest.TestCase):
         self.assertEqual(self.agent(*[keep_searching] * 30).ask("q").text, "done")
 
     def test_declined_sweep(self):
-        agent = self.agent(approve_sweep=lambda seconds: False)
+        agent = self.agent(approve_sweep=lambda what, seconds: False)
         self.assertIn("decided not to", agent.run_tool("sweep", {}, "q"))
 
     def test_sweep_hands_over_to_the_writer(self):

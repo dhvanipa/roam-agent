@@ -146,8 +146,8 @@ def run_ask(args) -> int:
 def run_sweep(args) -> int:
     agent = open_agent(args)
 
-    def announce(seconds: float) -> bool:
-        status(f"This should take about {duration(seconds)}. Ctrl-C is safe.", keep=True)
+    def announce(what: str, seconds: float) -> bool:
+        status(f"{what} should take about {duration(seconds)}. Ctrl-C is safe.", keep=True)
         return True
 
     agent.approve_sweep = announce
@@ -162,7 +162,7 @@ def run_check(args) -> int:
     """
     cases = [json.loads(line) for line in args.questions.read_text().splitlines() if line.strip()]
     agent = open_agent(args)
-    agent.approve_sweep = lambda seconds: True
+    agent.approve_sweep = lambda what, seconds: True
     passed = 0
     for case in cases:
         agent.seen = set()
@@ -224,11 +224,11 @@ def misquotes(store: Store, text: str) -> list[str]:
     return wrong
 
 
-def approve(seconds: float) -> bool:
+def approve(what: str, seconds: float) -> bool:
     if seconds < ASK_BEFORE_SECONDS or not sys.stdin.isatty():
         return True
     clear_status()
-    reply = input(f"It wants to read through your notes, which takes about {duration(seconds)}. Go ahead? [Y/n] ")
+    reply = input(f"{what} should take about {duration(seconds)}. Go ahead? [Y/n] ")
     return reply.strip().lower() in ("", "y", "yes")
 
 

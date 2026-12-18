@@ -114,7 +114,7 @@ class Agent:
     reader: Ollama  # reads the parts of a sweep
     writer: Ollama  # writes the answer to a sweep
     say: Callable[[str], None] = lambda text: None
-    approve_sweep: Callable[[float], bool] = lambda seconds: True
+    approve_sweep: Callable[[str, float], bool] = lambda what, seconds: True
     seen: set[int] = field(default_factory=set)
 
     # Sizes follow the context window. English runs near 4 characters a token, and these
@@ -194,8 +194,10 @@ class Agent:
         parts = sweeping.all_parts(self.store, since, until, task)
         if not parts:
             return "", "There are no notes in that period."
-        if not self.approve_sweep(sweeping.estimate_seconds(self.store, self.reader, task, parts, about)):
-            raise SweepDeclined
+        # How much there is to pick from isn't known until the sorting is done, so each step
+        # gets its own estimate.
+        self.approve("Reading all your notes" if everything else "Sorting your notes (picking from them comes after)",
+                     task, parts, about)
         result = sweeping.read(self.store, self.reader, task, parts, about, self.say)
         summary = f"Read {len(self.store.between(since, until)):,} notes"
         unread = result.unread
@@ -204,6 +206,8 @@ class Agent:
             summary += f", {len(result.notes):,} of them personal"
             if sum(len(str(note)) + 1 for note in result.notes) > self.notes_chars:
                 parts = sweeping.parts_of(self.store, result.notes, sweeping.PICK)
+                self.approve(f"Picking from your {len(result.notes):,} personal notes for this question",
+                             sweeping.PICK, parts, question)
                 result = sweeping.read(self.store, self.reader, sweeping.PICK, parts, question, self.say)
                 unread = unread + result.unread
         chosen = sweeping.choose(result.notes, self.notes_chars)
@@ -212,6 +216,11 @@ class Agent:
         if unread:
             summary += f" Could not read parts of: {', '.join(dict.fromkeys(unread))}."
         return "\n".join(map(str, chosen)), summary
+
+    def approve(self, what: str, task: sweeping.Task, parts: list[sweeping.Part], question: str) -> None:
+        seconds = sweeping.estimate_seconds(self.store, self.reader, task, parts, question)
+        if seconds and not self.approve_sweep(what, seconds):
+            raise SweepDeclined
 
     def run_tool(self, name: str, arguments: dict, question: str) -> str | Answer:
         arguments = {k: str(v).strip() for k, v in arguments.items() if v not in (None, "")}
