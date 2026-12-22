@@ -86,6 +86,23 @@ def trim_citations(text: str, most: int = 4) -> str:
     return re.sub(BRACKETS, trim, text)
 
 
+def roam_refs(text: str, uids: dict[int, str]) -> str:
+    """[b12, b40] -> [((AbC123xyz)), ((dEf456uvw))], which can be pasted into Roam.
+
+    Numbers that aren't in `uids` stay as they are.
+    """
+
+    def ref(match: re.Match) -> str:
+        uid = uids.get(int(match.group(1)))
+        return f"(({uid}))" if uid else match.group()
+
+    def swap(match: re.Match) -> str:
+        inside = CITATION.sub(ref, match.group(1))
+        return match.group() if inside == match.group(1) else f"[{inside}]"
+
+    return re.sub(BRACKETS, swap, text)
+
+
 def cited_ids(text: str) -> list[int]:
     """Ids cited in square (or similar) brackets, in order, without repeats."""
     found = []

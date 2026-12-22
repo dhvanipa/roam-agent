@@ -37,7 +37,7 @@ python3 -m src ask "How might I want to have grown, based on what you know about
 | `search "…"` | Plain keyword search, with no model. |
 | `check questions.jsonl` | Asks a file of questions you know the answers to. See `tests/questions.jsonl`. |
 
-Every answer lists the notes it cites, and is saved in `data/answers`. To find a cited note in Roam, search for its `((id))`.
+Every answer cites its notes by their Roam ids, like `[((AbC123xyz))]`, lists them at the end, and is saved in `data/answers`. Paste a `((id))` into Roam to see the note.
 
 Each question starts fresh. It does not remember the one before.
 

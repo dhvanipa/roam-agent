@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 import io
 import json
@@ -10,9 +11,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from src import cli, sweep
-from src.agent import Agent
+from src.agent import Agent, Answer
 from src.ollama import NotPrivate, Ollama, PromptTooLong, Reply
-from src.render import cited_ids, outline, trim_citations
+from src.render import cited_ids, outline, roam_refs, trim_citations
 from src.roam import ExportError, clean, daily_date, flatten, load_export
 from src.store import Store
 from tests import made_up
@@ -159,6 +160,15 @@ class Outlines(unittest.TestCase):
     def test_long_citations_are_trimmed(self):
         self.assertEqual(trim_citations("So [b1, b2, b3, b4, b5, b6]."), "So [b1, b2, b3, b4 and 2 more].")
         self.assertEqual(trim_citations("So [b1, b2] (see below)."), "So [b1, b2] (see below).")
+
+    def test_citations_become_roam_ids(self):
+        uids = {1: "AbC-1", 2: "dEf_2", 3: ""}
+        for text, expected in (
+            ("So [b1, b2 and 5 more].", "So [((AbC-1)), ((dEf_2)) and 5 more]."),
+            ("Yes 【b1】 and (b2).", "Yes [((AbC-1))] and [((dEf_2))]."),
+            ("Unknown [b9], no id (b3), plain (in May), b1.", "Unknown [b9], no id (b3), plain (in May), b1."),
+        ):
+            self.assertEqual(roam_refs(text, uids), expected)
 
     def test_misquotes_are_flagged(self):
         store = store_of([page("P", bullet("I don’t want to rush"), bullet("milk"))])
@@ -340,6 +350,19 @@ class Asking(unittest.TestCase):
         agent = self.agent(approve_sweep=lambda what, seconds: False)
         self.assertIn("decided not to", agent.run_tool("sweep", {}, "q"))
 
+    def test_answers_show_roam_ids(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = store_of([page("May 1st, 2024", bullet("I felt calm", uid="AbC123xyz"), bullet("milk"))])
+            agent = Agent(store, FakeModel(), FakeModel(), FakeModel())
+            out, args = io.StringIO(), argparse.Namespace(data=Path(folder))
+            with contextlib.redirect_stdout(out):
+                cli.finish(args, agent, "q", Answer('You felt "calm" [b1], or "wild" [b1]. Milk [b2].', {1, 2}))
+            shown = out.getvalue()
+            self.assertIn('You felt "calm" [((AbC123xyz))], or "wild" [((AbC123xyz))]. Milk [b2].', shown)
+            self.assertIn("- ((AbC123xyz)): 2024-05-01, May 1st, 2024\n    I felt calm", shown)
+            self.assertIn('- "wild" [((AbC123xyz))]', shown)
+            self.assertNotIn("b1", shown)
+
     def test_sweep_hands_over_to_the_writer(self):
         store = store_of([page("May 1st, 2024", bullet("I felt calm"))])
         agent = Agent(store, FakeModel(call("sweep", notes="all")), FakeModel('{"personal": ["b1"]}'),
@@ -426,6 +449,7 @@ class StayingPrivate(unittest.TestCase):
                 self.assertEqual(cli.main(["--data", data, "search", "fig"]), 0)
                 self.assertEqual(cli.main(["--data", data, "ask", "what did I plant?", "--ollama", self.url]), 0)
             self.assertIn("never shown: b1, b77", out.getvalue())
+            self.assertIn("fig tree [b1, b77].", out.getvalue())  # not turned into links that look checked
             saved = list(Path(data, "answers").iterdir())
             for path in (Path(data), Path(data, "notes.db"), *saved):
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode) & 0o077, 0, path)

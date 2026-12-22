@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .agent import WRITER_CONTEXT, WRITER_MODEL, Agent, Answer
 from .ollama import ModelError, NotPrivate, Ollama
-from .render import cited_ids, quotes_with_ids, squash, trim_citations
+from .render import cited_ids, quotes_with_ids, roam_refs, squash, trim_citations
 from .roam import ExportError, flatten, load_export, shorten
 from .store import Store
 from .sweep import READER_CONTEXT, READER_MODEL, SORT, all_parts, estimate_seconds, read
@@ -185,12 +185,14 @@ def finish(args, agent: Agent, question: str, answer: Answer) -> None:
     clear_status()
     answer.text = trim_citations(answer.text)
     listing, bad = sources(agent.store, answer)
-    text = answer.text + ("\n\nSources\n" + "\n".join(listing) if listing else "\n\nNo sources cited.")
+    # The model cites our own numbers, which mean nothing in Roam and change with every import.
+    uids = {n: agent.store.block(n)["uid"] for n in cited_ids(answer.text) if n not in bad}
+    text = roam_refs(answer.text, uids) + ("\n\nSources\n" + "\n".join(listing) if listing else "\n\nNo sources cited.")
     if bad:
         text += "\n\nWarning: it also cites notes it was never shown: " + ", ".join(f"b{n}" for n in bad)
     misquoted = misquotes(agent.store, answer.text)
     if misquoted:
-        text += "\n\nWarning: these words are not in the notes cited for them:\n" + "\n".join(misquoted)
+        text += "\n\nWarning: these words are not in the notes cited for them:\n" + roam_refs("\n".join(misquoted), uids)
     print("\n" + text)
 
     folder = args.data / "answers"
@@ -209,8 +211,8 @@ def sources(store: Store, answer: Answer) -> tuple[list[str], list[int]]:
         if row is None or number not in answer.seen:
             bad.append(number)
             continue
-        ref = f" (({row['uid']}))" if row["uid"] else ""
-        listing.append(f"- b{number}: {row['date'] or 'no date'}, {shorten(row['path'], 80)}{ref}")
+        ref = f"(({row['uid']}))" if row["uid"] else f"b{number}"
+        listing.append(f"- {ref}: {row['date'] or 'no date'}, {shorten(row['path'], 80)}")
         listing.append(textwrap.indent(shorten(row["text"], 200), "    "))
     return listing, bad
 
